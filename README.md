@@ -1,2 +1,66 @@
-# OrdenaTuMano
-Videojuego de cartas en Python con visualización de algoritmos de ordenamiento y análisis experimental de complejidad. Universidad del Valle.
+# Ordena tu mano
+
+Proyecto 1 · Análisis y Diseño de Algoritmos · Universidad del Valle · Grupo 1
+
+Juego de cartas para un humano contra la computadora con ordenamientos propios,
+visualización de operaciones, sonido opcional y laboratorio reproducible.
+
+## Instalación (Windows PowerShell)
+
+```powershell
+git clone https://github.com/gomezjhan-spec/OrdenaTuMano.git
+cd OrdenaTuMano
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+Python 3.10+ con Tkinter. El sonido se sintetiza en Windows sin recursos de terceros;
+en otros sistemas la aplicación funciona sin audio. No requiere servidor ni base de datos.
+
+## Controles
+
+Roba del mazo o del descarte, luego pulsa una carta de tu mano para descartarla.
+Gana quien termine su turno con escalera de cuatro cartas del mismo palo y trío
+de igual valor, con siete cartas distintas. El as vale 1; no hay vuelta de K a A.
+Si el mazo se agota sin ganador, hay empate.
+
+La CPU puede robar del descarte en rondas pares si estima que es útil, y prioriza
+descartes ganadores. Las animaciones de la CPU revelan temporalmente sus cartas
+para fines pedagógicos; pueden desactivarse. Los contadores excluyen el reparto,
+cuentan una comparación entre claves como una operación y cada intercambio como un
+movimiento. Los tiempos de juego incluyen instrumentación y, con trazas activadas,
+su registro; no son una comparación experimental controlada.
+
+## Consola, pruebas y laboratorio
+
+```powershell
+python main.py --consola
+python -m unittest pruebas -v
+python laboratorio.py --rapido
+python laboratorio.py
+```
+
+El laboratorio completo realiza 24 mediciones: cuatro tamaños, tres escenarios,
+dos algoritmos. Emplea permutaciones de claves distintas que representan valores
+ordenables de manos simuladas; la semilla 42 permite reproducir las entradas.
+La generación, copia, validación y gráficas quedan fuera de la medición. Los
+tiempos dependen de la máquina. Una ejecución por configuración; no se presentan
+como promedios de varias corridas. Genera CSV y tres PNG en resultados/.
+
+## Arquitectura
+
+- algoritmos.py: Insertion Sort, Selection Sort, Fisher-Yates y trazas opcionales.
+- cartas.py: baraja, combinaciones y heurística.
+- juego.py: máquina de estados y estadísticas.
+- interfaz.py: Tkinter, cartas, controles y laboratorio en hilo independiente.
+- sonidos.py: tonos WAV originales generados localmente.
+- consola.py: alternativa sin GUI.
+- laboratorio.py: experimentos y gráficas.
+- pruebas.py: pruebas automáticas.
+- docs/analisis.md: fundamentos matemáticos.
+
+## Referencias
+
+Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2001).
+*Introduction to Algorithms* (2nd ed.). MIT Press.
