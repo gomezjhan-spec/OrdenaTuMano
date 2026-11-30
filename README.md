@@ -68,3 +68,7 @@ Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2001).
 ## Experiencia visual v3
 
 Cartas vectoriales de esquinas suaves, mesa estilizada, indicadores por algoritmo, animación interpolada de intercambios y volumen ajustable. Se puede pulsar directamente el mazo o el descarte. Los sonidos son originales, sintetizados en Python; no incluyen música ni archivos de terceros. En sistemas sin winsound se mantiene el modo silencioso.
+
+## Baraja clásica
+
+El juego incluye una baraja ilustrada de dominio público (SVGCards, Saul Spatz; figuras de Byron Knoll). La lámina local se recorta y se escala mediante Pillow, con índices tradicionales y figuras ilustradas. Consulta assets/cartas/CREDITOS.md. Tras actualizar, ejecuta `python -m pip install -r requirements.txt`.

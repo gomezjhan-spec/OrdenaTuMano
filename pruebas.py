@@ -151,5 +151,28 @@ class PruebasJuego(unittest.TestCase):
             self.assertTrue(j.terminada)
 
 
+class PruebasVisuales(unittest.TestCase):
+    def test_baraja_grafica_completa(self):
+        from visuales import imagen_original, imagen_carta, ARCHIVO
+        self.assertTrue(ARCHIVO.is_file())
+        firmas = set()
+        for palo in ("♣", "♦", "♥", "♠"):
+            for valor in range(1,14):
+                imagen = imagen_original((palo,valor))
+                self.assertEqual(imagen.width,75)
+                self.assertIn(imagen.height,(112,113))
+                firmas.add(imagen.tobytes())
+                self.assertEqual(imagen_carta((palo,valor),80,120).size,(80,120))
+        self.assertEqual(len(firmas),52)
+        self.assertEqual(imagen_carta(None,80,120).size,(80,120))
+
+    def test_geometria_mesa(self):
+        from visuales import medidas_cartas
+        for w,h in ((640,400),(850,480),(1100,600)):
+            a,b,s = medidas_cartas(w,h)
+            self.assertLessEqual(8*a+7*s+48,w)
+            self.assertLessEqual(3*b+125,h+3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

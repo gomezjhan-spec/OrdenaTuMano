@@ -5,9 +5,9 @@ from threading import Thread
 from queue import Queue, Empty
 from math import sin, pi
 from juego import Juego
-from cartas import FIGURAS, nombre_carta, elegir_descarte
+from cartas import nombre_carta, elegir_descarte
 from sonidos import reproducir, detener
-from visuales import redondeado, dibujar_carta, dibujar_mesa
+from visuales import redondeado, dibujar_carta, dibujar_mesa, medidas_cartas
 
 BG, PANEL, MESA = "#0e1718", "#172627", "#123c31"
 ORO, TEXTO, SUAVE, MARFIL = "#d8bc83", "#f5f3e9", "#a6b8b3", "#faf7ed"
@@ -19,8 +19,11 @@ class Aplicacion(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Ordena tu mano | Laboratorio de algoritmos")
-        self.geometry("1200x780")
-        self.minsize(990, 680)
+        # Mantener toda la aplicación dentro del área de pantalla disponible.
+        ancho = min(1240, self.winfo_screenwidth()-40)
+        alto = min(820, self.winfo_screenheight()-100)
+        self.geometry(f"{ancho}x{alto}")
+        self.minsize(min(940, ancho), min(600, alto))
         self.configure(bg=BG)
         self.sonido = tk.BooleanVar(value=True)
         self.animar = tk.BooleanVar(value=True)
@@ -39,7 +42,7 @@ class Aplicacion(tk.Tk):
         """Invalida animaciones pendientes al navegar."""
         self.generacion += 1
         self.ocupado = False
-        self.transicion = self.hover = self.parcial = None
+        self.transicion = self.hover = self.parcial = self.fotograma = None
         detener()
         for widget in self.winfo_children():
             widget.destroy()
@@ -90,8 +93,8 @@ class Aplicacion(tk.Tk):
             dibujar_mesa(visual, w, h)
             visual.create_text(w/2, h*.15, text="EL ARTE DE ORDENAR", fill=ORO,
                                font=("Segoe UI", 11, "bold"))
-            ancho = min(104, (w-100)/3)
-            alto = ancho*1.45
+            ancho = min(115, (w-100)/3, h*.35/1.5)
+            alto = ancho*1.5
             for i, valor in enumerate(("5", "6", "7")):
                 x = w/2+(i-1)*(ancho+12)-ancho/2
                 y = h*.48-alto/2+abs(i-1)*22
@@ -173,54 +176,57 @@ class Aplicacion(tk.Tk):
                            selectcolor=PANEL, activebackground=BG, activeforeground=TEXTO,
                            command=self.alternar_sonido if nombre == "Sonido" else None).pack(side="right")
         cuerpo = tk.Frame(self, bg=BG)
-        cuerpo.pack(fill="both", expand=True, padx=24, pady=(0, 24))
+        cuerpo.pack(fill="both", expand=True, padx=20, pady=(0, 14))
         lateral = tk.Frame(cuerpo, bg=PANEL, width=260)
         lateral.pack(side="right", fill="y", padx=(12, 0))
         lateral.pack_propagate(False)
-        self.texto(lateral, "ANÁLISIS EN VIVO", 12, ORO, PANEL, True).pack(pady=(15, 9))
+        self.texto(lateral, "ANÁLISIS EN VIVO", 12, ORO, PANEL, True).pack(pady=(10, 5))
         self.metricas = []
         for nombre, subtitulo in (("INSERTION SORT", "HUMANO · INSERCIÓN"), ("SELECTION SORT", "CPU · SELECCIÓN")):
-            panel = tk.Frame(lateral, bg="#203533", padx=12, pady=8)
-            panel.pack(fill="x", padx=12, pady=4)
+            panel = tk.Frame(lateral, bg="#203533", padx=10, pady=5)
+            panel.pack(fill="x", padx=10, pady=3)
             self.texto(panel, subtitulo, 9, SUAVE, "#203533").pack(anchor="w")
             self.texto(panel, nombre, 10, ORO, "#203533", True).pack(anchor="w")
-            numero = self.texto(panel, "0", 23, TEXTO, "#203533", True)
+            numero = self.texto(panel, "0", 20, TEXTO, "#203533", True)
             numero.pack(anchor="w")
             detalle = self.texto(panel, "comparaciones · 0 intercambios", 9, SUAVE, "#203533")
             detalle.pack(anchor="w")
             self.metricas.append((numero, detalle))
         self.combos = self.texto(lateral, "", 11, ORO, PANEL)
-        self.combos.pack(pady=8)
-        self.texto(lateral, "Velocidad de animación (ms)", 10, SUAVE, PANEL).pack()
+        self.combos.pack(pady=5)
+        self.texto(lateral, "Velocidad de animación", 9, SUAVE, PANEL).pack()
         tk.Scale(lateral, from_=30, to=300, variable=self.velocidad, orient="horizontal",
-                 bg=PANEL, fg=TEXTO, highlightthickness=0, troughcolor=MESA).pack(fill="x", padx=20)
+                 bg=PANEL, fg=TEXTO, highlightthickness=0, troughcolor=MESA,
+                 showvalue=False).pack(fill="x", padx=20)
         self.texto(lateral, "Volumen", 9, SUAVE, PANEL).pack()
         tk.Scale(lateral, from_=0, to=100, variable=self.volumen, orient="horizontal",
                  bg=PANEL, fg=TEXTO, highlightthickness=0, troughcolor=MESA,
                  showvalue=False).pack(fill="x", padx=24)
         acciones = tk.Frame(lateral, bg=PANEL)
-        acciones.pack(pady=6)
+        acciones.pack(pady=4)
         self.boton(acciones, "Pista", self.pista).pack(side="left", padx=3)
         self.boton(acciones, "Reglas", self.instrucciones).pack(side="left", padx=3)
         self.registro = self.texto(lateral, "", 10, SUAVE, PANEL)
         self.registro.config(wraplength=230, justify="left")
-        self.registro.pack(pady=6, padx=12)
+        self.registro.pack(pady=4, padx=12)
         zona = tk.Frame(cuerpo, bg=MESA)
         zona.pack(side="left", fill="both", expand=True)
         self.lienzo = tk.Canvas(zona, bg=MESA, highlightthickness=0)
-        self.lienzo.pack(fill="both", expand=True)
+        zona.grid_rowconfigure(0, weight=1)
+        zona.grid_columnconfigure(0, weight=1)
+        self.lienzo.grid(row=0, column=0, sticky="nsew")
         self.lienzo.bind("<Configure>", lambda _: self.dibujar())
         self.lienzo.bind("<Button-1>", self.clic)
         self.lienzo.bind("<Motion>", self.mover_cursor)
         self.lienzo.bind("<Leave>", self.salir_cursor)
         controles = tk.Frame(zona, bg=MESA)
-        controles.pack(fill="x", pady=12)
+        controles.grid(row=1, column=0, sticky="ew", pady=(5, 3))
         self.boton_mazo = self.boton(controles, "Robar del mazo", lambda: self.robar("mazo"), True)
         self.boton_mazo.pack(side="left", padx=12)
         self.boton_descarte = self.boton(controles, "Robar del descarte", lambda: self.robar("descarte"))
         self.boton_descarte.pack(side="left")
-        self.mensaje = self.texto(zona, "", 12, TEXTO, MESA)
-        self.mensaje.pack(pady=(0, 12))
+        self.mensaje = self.texto(zona, "", 10, TEXTO, MESA)
+        self.mensaje.grid(row=2, column=0, sticky="ew", pady=(2, 9))
         self.zonas = []
         self.zonas_robo = []
         self.fotograma = None
@@ -231,21 +237,24 @@ class Aplicacion(tk.Tk):
         dibujar_carta(self.lienzo, x, y, ancho, alto, carta, borde)
 
     def dibujar(self):
+        """Distribuye tres filas completas sin recortar naipes ni controles."""
         if not self.juego or not hasattr(self, "lienzo"):
             return
         c, j = self.lienzo, self.juego
         c.delete("all")
         w, h = c.winfo_width(), c.winfo_height()
         if w < 200 or h < 200:
+            self.zonas = []
+            self.zonas_robo = []
             return
         dibujar_mesa(c, w, h)
-        ancho = min(86, (w-80)/8-8, max(35, (h-125)/4.4))
-        alto = ancho*1.43
-        paso = ancho+9
+        ancho, alto, separacion = medidas_cartas(w, h)
+        paso = ancho + separacion
 
         def fila(cartas, y, resaltar=(), lado=""):
-            inicio = (w-len(cartas)*paso+9)/2
+            inicio = (w-len(cartas)*paso+separacion)/2
             zonas = []
+            posiciones = []
             for i, carta in enumerate(cartas):
                 x, yy = inicio+i*paso, y
                 if self.transicion and self.transicion[0] == lado:
@@ -253,32 +262,49 @@ class Aplicacion(tk.Tk):
                     if i in (a, b):
                         otro = b if i == a else a
                         x += (otro-i)*paso*(1-t)
-                        yy += (-1 if i == a else 1)*12*sin(pi*t)
+                        yy += (-1 if i == a else 1)*8*sin(pi*t)
                 hover = lado == "humano" and i == self.hover and not self.ocupado
                 if hover:
-                    yy -= 8
+                    yy -= 7
                 borde = ORO if i in resaltar or hover else "#c8d2bd"
-                self.carta(x, yy, ancho, alto, carta, borde)
-                zonas.append((x, min(y, yy), x+ancho, y+alto))
+                posiciones.append((i, x, yy, carta, borde, hover))
+                # Área de interacción estable: no cambia al elevar la carta.
+                base_x = inicio+i*paso
+                zonas.append((base_x, y-7, base_x+ancho, y+alto))
+            # Elevar y dibujar al final la carta activa, sin alterar los índices.
+            for i, x, yy, carta, borde, hover in posiciones:
+                if not hover:
+                    self.carta(x, yy, ancho, alto, carta, borde)
+            for i, x, yy, carta, borde, hover in posiciones:
+                if hover:
+                    self.carta(x, yy, ancho, alto, carta, borde)
             return zonas
 
         cpu = self.fotograma and self.fotograma[0] == "cpu"
         humano = self.fotograma and self.fotograma[0] == "humano"
-        c.create_text(w/2, 30, text="COMPUTADORA  /  SELECTION SORT", fill=SUAVE, font=("Segoe UI", 11, "bold"))
+        y_cpu = 42
+        y_mano = h-alto-24
+        centro = (y_cpu+y_mano)/2
+        c.create_text(w/2, 25, text="COMPUTADORA  /  SELECTION SORT",
+                      fill=SUAVE, font=("Segoe UI", 10, "bold"))
         fila(self.fotograma[1] if cpu else j.mano_cpu if j.terminada else [None]*len(j.mano_cpu),
-             49, self.fotograma[2] if cpu else (), "cpu")
-        centro = h/2-alto/2-8
-        x1, x2 = w/2-ancho-30, w/2+30
-        for dx, dy in ((-4, 4), (-2, 2)):
-            redondeado(c, x1+dx, centro+dy, x1+ancho+dx, centro+alto+dy, 7,
-                       fill="#213c38", outline="#9b936b")
-        self.carta(x1, centro, ancho, alto)
+             y_cpu, self.fotograma[2] if cpu else (), "cpu")
+        x1, x2 = w/2-ancho-27, w/2+27
+        if j.mazo:
+            for dx, dy in ((-4, 4), (-2, 2)):
+                redondeado(c, x1+dx, centro+dy, x1+ancho+dx, centro+alto+dy, 7,
+                           fill="#203e34", outline="#a18f6d")
+            self.carta(x1, centro, ancho, alto)
+        else:
+            redondeado(c, x1, centro, x1+ancho, centro+alto, 7, fill="", outline="#6a8b79")
         if j.descarte:
             self.carta(x2, centro, ancho, alto, j.descarte[-1])
         else:
             redondeado(c, x2, centro, x2+ancho, centro+alto, 7, fill="", outline="#6a8b79", dash=(4,4))
-        c.create_text(x1+ancho/2, centro+alto+17, text=f"MAZO · {len(j.mazo)}", fill=SUAVE, font=("Segoe UI", 9, "bold"))
-        c.create_text(x2+ancho/2, centro+alto+17, text="DESCARTE", fill=SUAVE, font=("Segoe UI", 9, "bold"))
+        c.create_text(x1+ancho/2, centro+alto+12, text=f"MAZO · {len(j.mazo)}",
+                      fill=SUAVE, font=("Segoe UI", 9, "bold"))
+        c.create_text(x2+ancho/2, centro+alto+12, text="DESCARTE",
+                      fill=SUAVE, font=("Segoe UI", 9, "bold"))
         self.zonas_robo = [(x1, centro, x1+ancho, centro+alto, "mazo"),
                            (x2, centro, x2+ancho, centro+alto, "descarte")]
         mano = self.fotograma[1] if humano else j.mano_humano
@@ -286,9 +312,9 @@ class Aplicacion(tk.Tk):
         marcas = self.fotograma[2] if humano else estado["indices_escalera"]+estado["indices_trio"]
         if self.seleccion is not None and not humano:
             marcas = marcas+(self.seleccion,)
-        y = h-alto-30
-        c.create_text(w/2, y-21, text="TU MANO  /  INSERTION SORT", fill=TEXTO, font=("Segoe UI", 11, "bold"))
-        self.zonas = fila(mano, y, marcas, "humano")
+        c.create_text(w/2, y_mano-16, text="TU MANO  /  INSERTION SORT",
+                      fill=TEXTO, font=("Segoe UI", 10, "bold"))
+        self.zonas = fila(mano, y_mano, marcas, "humano")
 
     def actualizar(self, parcial=None):
         j = self.juego
@@ -305,9 +331,9 @@ class Aplicacion(tk.Tk):
             widgets[0].config(text=f"{valores['comparaciones']:,}")
             widgets[1].config(text=f"comparaciones · {valores['movimientos']:,} intercambios")
         estado = j.combinaciones_humano()
-        self.combos.config(text="COMBINACIONES\n\n" + ("✓" if estado["escalera"] else "○") +
-                           " Escalera\n" + ("✓" if estado["trio"] else "○") + " Trío")
-        self.registro.config(text="ACTIVIDAD\n" + "\n".join(j.historial[-2:]))
+        self.combos.config(text="COMBINACIONES\n" + ("✓" if estado["escalera"] else "○") +
+                           " Escalera   " + ("✓" if estado["trio"] else "○") + " Trío")
+        self.registro.config(text=j.historial[-1])
         mensajes = {"robar": "Roba una carta para comenzar tu turno.",
                     "descartar": "Selecciona una carta de tu mano para descartarla.",
                     "cpu": "La computadora está jugando.",

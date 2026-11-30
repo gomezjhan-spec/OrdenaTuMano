@@ -1,5 +1,17 @@
-"""Ilustraciones vectoriales originales para Tkinter."""
-from cartas import FIGURAS
+"""Naipes ilustrados de dominio público y geometría de la mesa."""
+from functools import lru_cache
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+ARCHIVO = Path(__file__).resolve().parent / "assets" / "cartas" / "baraja.png"
+FILAS = {"♣": 0, "♦": 1, "♥": 2, "♠": 3}
+
+
+def medidas_cartas(ancho, alto):
+    """Calcula un tamaño proporcional para ocho cartas y tres filas."""
+    separacion = 8
+    w = max(12, min(94, int((ancho-48-7*separacion)/8), int((alto-125)/4.5)))
+    return w, round(w*1.5), separacion
 
 
 def redondeado(c, x, y, x2, y2, r=8, **opciones):
@@ -7,55 +19,81 @@ def redondeado(c, x, y, x2, y2, r=8, **opciones):
     r = min(r, (x2-x)/2, (y2-y)/2)
     puntos = (x+r,y, x2-r,y, x2,y, x2,y+r, x2,y2-r, x2,y2,
               x2-r,y2, x+r,y2, x,y2, x,y2-r, x,y+r, x,y)
-    return c.create_polygon(*puntos, smooth=True, splinesteps=12, **opciones)
+    return c.create_polygon(*puntos, smooth=True, splinesteps=16, **opciones)
 
 
 def dibujar_mesa(c, w, h):
-    """Fieltro estilizado, marco fino y líneas de profundidad."""
-    c.create_rectangle(0, 0, w, h, fill="#112f29", outline="")
-    for i in range(12):
-        margen = 4+i*3
-        color = f"#{18+i:02x}{54+i*2:02x}{43+i:02x}"
-        redondeado(c, margen, margen, w-margen, h-margen, 20,
-                   fill=color, outline="")
-    redondeado(c, 12, 12, w-12, h-12, 16, fill="", outline="#42695a", width=2)
-    redondeado(c, 21, 21, w-21, h-21, 12, fill="", outline="#35594b")
-    c.create_oval(w*.17, h*.19, w*.83, h*.81, outline="#416656", width=1)
-    c.create_text(w/2, h/2, text="♠", fill="#35594b", font=("Segoe UI Symbol", 74))
+    """Fieltro oscuro, marco fino y profundidad visual."""
+    c.create_rectangle(0, 0, w, h, fill="#102c25", outline="")
+    for i in range(8):
+        m = 4+i*3
+        color = f"#{16+i:02x}{47+i*2:02x}{39+i:02x}"
+        redondeado(c,m,m,w-m,h-m,18,fill=color,outline="")
+    redondeado(c, 12, 12, w-12, h-12, 16, fill="", outline="#3e6352", width=1)
+    c.create_oval(w*.16, h*.16, w*.84, h*.84, outline="#335a49")
+    c.create_text(w/2, h/2, text="♠", fill="#34594a", font=("Segoe UI Symbol", 56))
+
+
+@lru_cache(maxsize=1)
+def _baraja():
+    """Carga una sola vez la lámina original de 56 posiciones."""
+    with Image.open(ARCHIVO) as imagen:
+        return imagen.convert("RGBA")
+
+
+@lru_cache(maxsize=54)
+def imagen_original(carta):
+    """Extrae un naipe sin compartir píxeles con el siguiente."""
+    if carta is None:
+        fila, columna = 3, 13
+    else:
+        palo, valor = carta
+        if not 1 <= valor <= 13:
+            raise ValueError("Valor de carta inválido")
+        fila, columna = FILAS[palo], valor-1
+    baraja = _baraja()
+    w, h = baraja.size
+    limites = (round(columna*w/14), round(fila*h/4),
+               round((columna+1)*w/14), round((fila+1)*h/4))
+    return baraja.crop(limites)
+
+
+@lru_cache(maxsize=240)
+def imagen_carta(carta, ancho, alto):
+    """Escala conservando proporciones y añade esquinas antialias."""
+    original = imagen_original(carta)
+    # El recurso original mide 75 x 112/113; usar el mismo aspecto.
+    imagen = original.resize((ancho, alto), Image.Resampling.LANCZOS)
+    if carta is None:
+        # Cambiar el azul intenso del dorso a verde oscuro de la mesa.
+        pixeles = []
+        for r,g,b,a in imagen.getdata():
+            if b > r*1.25 and b > g*1.15:
+                pixeles.append((int(18+r*.22),int(48+g*.4),int(39+b*.19),a))
+            else:
+                pixeles.append((r,g,b,a))
+        imagen.putdata(pixeles)
+    escala = 3
+    mascara = Image.new("L", (ancho*escala,alto*escala), 0)
+    ImageDraw.Draw(mascara).rounded_rectangle((0,0,ancho*escala-1,alto*escala-1),
+        radius=max(2,round(ancho*.07*escala)),fill=255)
+    mascara = mascara.resize((ancho,alto), Image.Resampling.LANCZOS)
+    from PIL import ImageChops
+    imagen.putalpha(ImageChops.multiply(imagen.getchannel("A"),mascara))
+    return imagen
 
 
 def dibujar_carta(c, x, y, w, h, carta=None, borde="#c8d2bd"):
-    """Carta marfil con esquinas suaves, dorso grabado y sombras."""
-    r = min(9, w*.12)
-    redondeado(c, x+3,y+5,x+w+3,y+h+5,r,fill="#0b2520",outline="")
-    redondeado(c,x,y,x+w,y+h,r,fill="#faf7ed" if carta else "#163b3c",
-               outline=borde,width=2)
-    if carta is None:
-        redondeado(c,x+5,y+5,x+w-5,y+h-5,r*.7,fill="#224847",outline="#b6a06e")
-        redondeado(c,x+9,y+9,x+w-9,y+h-9,r*.5,fill="",outline="#587b70")
-        cx,cy=x+w/2,y+h/2
-        for dx,dy in ((0,-h*.20),(0,h*.20)):
-            c.create_polygon(cx+dx,cy+dy-5,cx+dx+4,cy+dy,cx+dx,cy+dy+5,cx+dx-4,cy+dy,
-                             fill="#7d987f",outline="")
-        c.create_polygon(cx,cy-h*.18,cx+w*.24,cy,cx,cy+h*.18,cx-w*.24,cy,
-                         fill="#193735",outline="#d8bc83",width=1)
-        c.create_text(cx,cy,text="♠",fill="#d8bc83",font=("Segoe UI Symbol",max(9,int(w*.25))))
-        return
-    palo,valor=carta
-    letra=str(FIGURAS.get(valor,valor))
-    color="#a92b40" if palo in ("♥","♦") else "#172b2b"
-    tam=max(8,int(w*.17))
-    c.create_text(x+7,y+5,text=letra+palo,anchor="nw",fill=color,font=("Segoe UI Symbol",tam,"bold"))
-    c.create_text(x+w-7,y+h-5,text=letra+palo,anchor="se",fill=color,font=("Segoe UI Symbol",tam,"bold"))
-    if valor in (1,11,12,13):
-        redondeado(c,x+w*.24,y+h*.25,x+w*.76,y+h*.75,5,fill="",outline="#d8cdb4")
-        c.create_text(x+w/2,y+h*.43,text=letra,fill=color,font=("Georgia",max(12,int(w*.36)),"bold"))
-        c.create_text(x+w/2,y+h*.62,text=palo,fill=color,font=("Segoe UI Symbol",max(10,int(w*.24))))
-    else:
-        filas=(valor+1)//2
-        for i in range(valor):
-            fila=i//2
-            solo=i==valor-1 and valor%2
-            cx=x+w*(.5 if solo else .34 if i%2==0 else .66)
-            cy=y+h*(.29+.42*fila/max(1,filas-1))
-            c.create_text(cx,cy,text=palo,fill=color,font=("Segoe UI Symbol",max(8,int(w*.18))))
+    """Dibuja el naipe completo como imagen; conserva referencias de Tk."""
+    from PIL import ImageTk
+    w, h = max(1,round(w)), max(1,round(h))
+    r = max(2,w*.07)
+    redondeado(c,x+2,y+4,x+w+2,y+h+4,r,fill="#0b211b",outline="")
+    redondeado(c,x-1,y-1,x+w+1,y+h+1,r,
+               fill=borde,outline=borde,width=1)
+    if getattr(c, "_tam_naipes", None) != (w,h):
+        c._tam_naipes = (w,h)
+        c._fotos_naipes = {}
+    if carta not in c._fotos_naipes:
+        c._fotos_naipes[carta] = ImageTk.PhotoImage(imagen_carta(carta,w,h),master=c)
+    c.create_image(x,y,image=c._fotos_naipes[carta],anchor="nw")
