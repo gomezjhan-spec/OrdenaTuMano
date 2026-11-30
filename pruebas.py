@@ -1,0 +1,155 @@
+"""Pruebas reproducibles del núcleo y las reglas."""
+import unittest
+from random import Random
+from algoritmos import *
+from cartas import *
+from juego import Juego
+
+
+class PruebasAlgoritmos(unittest.TestCase):
+    def verificar(self, datos):
+        for metodo in (insertion_sort, selection_sort):
+            with self.subTest(metodo=metodo.__name__):
+                copia, cont = datos.copy(), crear_contador()
+                metodo(copia, cont)
+                self.assertEqual(copia, sorted(datos))
+
+    def test_vacia(self):
+        self.verificar([])
+
+    def test_uno(self):
+        self.verificar([7])
+
+    def test_repetidos(self):
+        self.verificar([4, 2, 4, 1, 2])
+
+    def test_ordenada(self):
+        self.verificar(list(range(20)))
+
+    def test_inversa(self):
+        self.verificar(list(range(20, 0, -1)))
+
+    def test_aleatoria(self):
+        rng = Random(19)
+        self.verificar([rng.randrange(100) for _ in range(100)])
+
+    def test_insercion_extremos(self):
+        for carta, comparaciones, movimientos in [(1, 4, 4), (10, 1, 0)]:
+            mano, cont = [3, 5, 7, 9], crear_contador()
+            insertar_carta(mano, carta, cont)
+            self.assertEqual(mano, sorted(mano))
+            self.assertEqual(cont, {"comparaciones": comparaciones, "movimientos": movimientos})
+
+    def test_insercion_vacia(self):
+        mano, cont = [], crear_contador()
+        insertar_carta(mano, 2, cont)
+        self.assertEqual(mano, [2])
+        self.assertEqual(cont, crear_contador())
+
+    def test_formula_selection(self):
+        for datos in (list(range(8)), list(range(8, 0, -1)), [3]*8):
+            cont = crear_contador()
+            selection_sort(datos, cont)
+            self.assertEqual(cont["comparaciones"], 28)
+            self.assertLessEqual(cont["movimientos"], 7)
+
+    def test_formula_insertion(self):
+        for datos, esperado in [(list(range(8)), 7), (list(range(8, 0, -1)), 28)]:
+            cont = crear_contador()
+            insertion_sort(datos, cont)
+            self.assertEqual(cont["comparaciones"], esperado)
+
+    def test_traza(self):
+        for metodo in (insertion_sort, selection_sort):
+            mano, cont, traza = [3, 1, 2], crear_contador(), []
+            metodo(mano, cont, traza)
+            self.assertEqual(tuple(mano), traza[-1][0])
+            self.assertEqual(cont, traza[-1][1])
+            self.assertEqual(len(traza), sum(cont.values()))
+
+    def test_baraja(self):
+        mazo = crear_mazo(Random(1))
+        self.assertEqual(len(mazo), 52)
+        self.assertEqual(len(set(mazo)), 52)
+        self.assertEqual(mazo, crear_mazo(Random(1)))
+
+
+class PruebasCartas(unittest.TestCase):
+    escalera = [("♥", v) for v in range(5, 9)]
+    trio = [("♠", 13), ("♣", 13), ("♦", 13)]
+
+    def test_escalera(self):
+        self.assertTrue(detectar_combinaciones(self.escalera)["escalera"])
+
+    def test_trio(self):
+        self.assertTrue(detectar_combinaciones(sorted(self.trio))["trio"])
+
+    def test_victoria(self):
+        self.assertTrue(detectar_combinaciones(sorted(self.escalera + self.trio))["victoria"])
+
+    def test_superposicion(self):
+        mano = sorted(self.escalera + [("♣", 7), ("♦", 7), ("♠", 12)])
+        self.assertFalse(detectar_combinaciones(mano)["victoria"])
+
+    def test_cuatro_iguales(self):
+        mano = sorted(self.escalera + [("♣", 7), ("♦", 7), ("♠", 7)])
+        self.assertTrue(detectar_combinaciones(mano)["victoria"])
+
+    def test_descarte_ganador(self):
+        mano = sorted(self.escalera + self.trio + [("♠", 2)])
+        self.assertEqual(mano[elegir_descarte(mano)], ("♠", 2))
+
+    def test_sin_combinaciones(self):
+        self.assertFalse(detectar_combinaciones([])["victoria"])
+
+
+class PruebasJuego(unittest.TestCase):
+    def test_reparto(self):
+        j = Juego(1)
+        self.assertEqual((len(j.mano_humano), len(j.mano_cpu), len(j.mazo)), (7, 7, 37))
+        self.assertEqual(j.mano_humano, sorted(j.mano_humano))
+
+    def test_robo_descarte(self):
+        j = Juego(2)
+        carta = j.descarte[-1]
+        self.assertEqual(j.robar_humano("descarte"), carta)
+        self.assertEqual(len(j.mano_humano), 8)
+        j.descartar_humano(0)
+        self.assertEqual(len(j.mano_humano), 7)
+
+    def test_estado_invalido(self):
+        j = Juego(1)
+        with self.assertRaises(ValueError):
+            j.descartar_humano(0)
+        with self.assertRaises(ValueError):
+            j.jugar_cpu()
+        j.robar_humano()
+        with self.assertRaises(ValueError):
+            j.robar_humano()
+
+    def test_cpu(self):
+        j = Juego(1)
+        j.robar_humano()
+        j.descartar_humano(0)
+        if not j.terminada:
+            j.jugar_cpu()
+            self.assertEqual(j.ultimo_cpu["comparaciones"], 28)
+
+    def test_partidas_completas(self):
+        for semilla in range(20):
+            j = Juego(semilla)
+            for _ in range(100):
+                if j.terminada:
+                    break
+                j.robar_humano()
+                j.descartar_humano(elegir_descarte(j.mano_humano))
+                if not j.terminada:
+                    j.jugar_cpu()
+                cartas = j.mazo + j.descarte + j.mano_humano + j.mano_cpu
+                self.assertEqual(len(cartas), 52)
+                self.assertEqual(len(set(cartas)), 52)
+            self.assertTrue(j.terminada)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
