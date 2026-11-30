@@ -52,20 +52,85 @@ class Aplicacion(tk.Tk):
 
     def menu(self):
         self.limpiar()
-        self.texto(self, "UNIVERSIDAD DEL VALLE    /    GRUPO 01", 11, SUAVE).pack(pady=(36, 5))
-        self.texto(self, "♠  ♥  ♣  ♦", 42, ORO).pack(pady=15)
-        self.texto(self, "Ordena tu mano", 43, negrita=True).pack()
-        self.texto(self, "Un duelo de cartas. Dos estrategias de ordenamiento.", 15, SUAVE).pack(pady=14)
+        barra = tk.Frame(self, bg=BG)
+        barra.pack(fill="x", padx=36, pady=22)
+        self.texto(barra, "ORDENA / 01", 12, ORO, negrita=True).pack(side="left")
+        self.texto(barra, "UNIVERSIDAD DEL VALLE   ·   GRUPO 01", 10, SUAVE).pack(side="right")
+        tk.Frame(self, bg="#354743", height=1).pack(fill="x", padx=36)
+        centro = tk.Frame(self, bg=BG)
+        centro.pack(expand=True, fill="both", padx=36, pady=30)
+        visual = tk.Canvas(centro, bg=MESA, highlightthickness=0, width=400)
+        visual.pack(side="left", expand=True, fill="both")
+        def portada(evento):
+            w, h = evento.width, evento.height
+            visual.delete("all")
+            visual.create_rectangle(18, 18, w-18, h-18, outline="#45695b", width=2)
+            visual.create_rectangle(27, 27, w-27, h-27, outline="#355b4d")
+            visual.create_text(w/2, h*.15, text="EL ARTE DE ORDENAR", fill=ORO,
+                               font=("Segoe UI", 11, "bold"))
+            ancho = min(104, (w-100)/3)
+            alto = ancho*1.45
+            for i, valor in enumerate(("5", "6", "7")):
+                x = w/2+(i-1)*(ancho+12)-ancho/2
+                y = h*.48-alto/2+abs(i-1)*22
+                visual.create_rectangle(x+5, y+7, x+ancho+5, y+alto+7, fill="#0c2721", outline="")
+                visual.create_rectangle(x, y, x+ancho, y+alto, fill=MARFIL, outline=ORO, width=2)
+                visual.create_text(x+10, y+10, anchor="nw", text=valor+"♥", fill="#ad3446", font=("Segoe UI Symbol", 14, "bold"))
+                visual.create_text(x+ancho/2, y+alto/2, text="♥", fill="#ad3446", font=("Segoe UI Symbol", 35))
+            visual.create_text(w/2, h*.82, text="52 CARTAS   /   2 ALGORITMOS", fill=SUAVE,
+                               font=("Segoe UI", 10, "bold"))
+        visual.bind("<Configure>", portada)
+        contenido = tk.Frame(centro, bg=BG, width=390)
+        contenido.pack(side="right", fill="y", padx=(28, 8))
+        contenido.pack_propagate(False)
+        grupo = tk.Frame(contenido, bg=BG)
+        grupo.place(relx=.5, rely=.5, anchor="center", relwidth=1)
+        self.texto(grupo, "PROYECTO 01    /    ESCALERA DE MANO", 10, ORO).pack(anchor="w")
+        self.texto(grupo, "Ordena tu mano", 30, negrita=True).pack(anchor="w", pady=(8, 4))
+        subtitulo = self.texto(grupo, "Un duelo de cartas. Dos estrategias de ordenamiento.", 13, SUAVE)
+        subtitulo.config(wraplength=360, justify="left")
+        subtitulo.pack(anchor="w", pady=(0, 23))
         for nombre, accion, destacado in [
-            ("Nueva partida", self.nueva_partida, True),
-            ("Laboratorio experimental", self.laboratorio, False),
-            ("Cómo jugar", self.instrucciones, False),
-            ("Salir", self.destroy, False)]:
-            self.boton(self, nombre, accion, destacado).pack(pady=5, ipadx=55)
-        self.texto(self, "INSERTION SORT  /  SELECTION SORT", 10, ORO).pack(side="bottom", pady=25)
+            ("01   Nueva partida", self.nueva_partida, True),
+            ("02   Laboratorio experimental", self.laboratorio, False),
+            ("03   Cómo jugar", self.instrucciones, False),
+            ("04   Salir", self.destroy, False)]:
+            boton = self.boton(grupo, nombre, accion, destacado)
+            boton.config(anchor="w")
+            boton.pack(fill="x", pady=4)
+        self.texto(self, "INSERTION SORT + SELECTION SORT", 10, SUAVE).pack(side="bottom", pady=18)
+
+    def dialogo(self, titulo, subtitulo, contenido):
+        """Modal con la identidad visual del juego."""
+        ventana = tk.Toplevel(self)
+        ventana.title(titulo)
+        ventana.configure(bg=BG)
+        ventana.resizable(False, False)
+        ventana.transient(self)
+        marco = tk.Frame(ventana, bg=BG, padx=28, pady=24)
+        marco.pack(fill="both", expand=True)
+        self.texto(marco, subtitulo, 10, ORO, negrita=True).pack(anchor="w")
+        self.texto(marco, titulo, 24, negrita=True).pack(anchor="w", pady=(6, 20))
+        for encabezado, detalle in contenido:
+            self.texto(marco, encabezado, 12, ORO, negrita=True).pack(anchor="w", pady=(8, 3))
+            etiqueta = self.texto(marco, detalle, 11, SUAVE)
+            etiqueta.config(wraplength=440, justify="left")
+            etiqueta.pack(anchor="w")
+        self.boton(marco, "Entendido", ventana.destroy, True).pack(fill="x", pady=(24, 0))
+        ventana.update_idletasks()
+        x = self.winfo_rootx()+(self.winfo_width()-ventana.winfo_width())//2
+        y = self.winfo_rooty()+(self.winfo_height()-ventana.winfo_height())//2
+        ventana.geometry(f"+{max(0,x)}+{max(0,y)}")
+        ventana.bind("<Escape>", lambda _: ventana.destroy())
+        ventana.grab_set()
 
     def instrucciones(self):
-        messagebox.showinfo("Reglas", "Forma cuatro cartas consecutivas del mismo palo y tres del mismo valor, sin compartir cartas.\n\nRoba del mazo o del descarte y elige una carta de tu mano para descartarla. El as vale 1.\n\nTu mano se mantiene ordenada por inserción; la CPU usa selección. Los contadores registran comparaciones e intercambios. Gana quien complete ambas combinaciones al finalizar su turno; si el mazo se agota, hay empate.")
+        self.dialogo("Cómo jugar", "GUÍA DE LA PARTIDA", [
+            ("01 / Objetivo", "Forma cuatro cartas consecutivas del mismo palo y un trío del mismo valor, sin compartir cartas. El as vale 1."),
+            ("02 / Tu turno", "Roba del mazo o del descarte. Selecciona una carta de tu mano para volver a tener siete."),
+            ("03 / Algoritmos", "Tu mano usa inserción incremental; la CPU usa Selection Sort. Cada intercambio cuenta como un movimiento."),
+            ("04 / Resultado", "Gana quien complete ambas combinaciones al finalizar su turno. Si el mazo se agota sin ganador, hay empate.")
+        ])
 
     def nueva_partida(self):
         self.limpiar()
@@ -102,10 +167,13 @@ class Aplicacion(tk.Tk):
         self.lienzo.pack(fill="both", expand=True)
         self.lienzo.bind("<Configure>", lambda _: self.dibujar())
         self.lienzo.bind("<Button-1>", self.clic)
+        self.lienzo.bind("<Motion>", self.mover_cursor)
         controles = tk.Frame(zona, bg=MESA)
         controles.pack(fill="x", pady=12)
-        self.boton(controles, "Robar del mazo", lambda: self.robar("mazo"), True).pack(side="left", padx=12)
-        self.boton(controles, "Robar del descarte", lambda: self.robar("descarte")).pack(side="left")
+        self.boton_mazo = self.boton(controles, "Robar del mazo", lambda: self.robar("mazo"), True)
+        self.boton_mazo.pack(side="left", padx=12)
+        self.boton_descarte = self.boton(controles, "Robar del descarte", lambda: self.robar("descarte"))
+        self.boton_descarte.pack(side="left")
         self.mensaje = self.texto(zona, "", 12, TEXTO, MESA)
         self.mensaje.pack(pady=(0, 12))
         self.fotograma = None
@@ -170,6 +238,9 @@ class Aplicacion(tk.Tk):
     def actualizar(self, parcial=None):
         j = self.juego
         a, b = j.cont_humano, j.cont_cpu
+        habilitado = not self.ocupado and j.fase == "robar"
+        self.boton_mazo.config(state="normal" if habilitado and j.mazo else "disabled")
+        self.boton_descarte.config(state="normal" if habilitado and j.descarte else "disabled")
         self.metricas.config(text=f"INSERTION SORT\n{a['comparaciones']:,} comparaciones\n{a['movimientos']:,} intercambios\n\nSELECTION SORT\n{b['comparaciones']:,} comparaciones\n{b['movimientos']:,} intercambios")
         estado = j.combinaciones_humano()
         self.combos.config(text="COMBINACIONES\n\n" + ("✓" if estado["escalera"] else "○") +
@@ -209,6 +280,12 @@ class Aplicacion(tk.Tk):
             self.actualizar(f"{evento.capitalize()} · {cont['comparaciones']} comparaciones · {cont['movimientos']} intercambios")
             self.after(self.velocidad.get(), lambda: paso(i+1))
         paso(0)
+
+    def mover_cursor(self, evento):
+        habilitado = not self.ocupado and self.juego.fase == "descartar"
+        dentro = any(x <= evento.x <= x2 and y <= evento.y <= y2
+                     for x, y, x2, y2 in getattr(self, "zonas", []))
+        self.lienzo.config(cursor="hand2" if habilitado and dentro else "")
 
     def clic(self, evento):
         if self.ocupado or self.juego.fase != "descartar":
@@ -254,26 +331,59 @@ class Aplicacion(tk.Tk):
 
     def laboratorio(self):
         self.limpiar()
-        self.texto(self, "Laboratorio experimental", 30, negrita=True).pack(pady=25)
-        self.texto(self, "100 · 1.000 · 5.000 · 10.000 elementos", 14, SUAVE).pack()
-        self.texto(self, "Entradas ordenadas, inversas y aleatorias", 12, SUAVE).pack(pady=5)
-        estado = self.texto(self, "Listo para medir.", 12, ORO)
-        estado.pack(pady=15)
-        progreso = ttk.Progressbar(self, maximum=24, length=500)
+        barra = tk.Frame(self, bg=BG)
+        barra.pack(fill="x", padx=30, pady=16)
+        self.texto(barra, "LABORATORIO / 02", 12, ORO, negrita=True).pack(side="left")
+        volver = self.boton(barra, "Volver al menú", self.menu)
+        volver.pack(side="right")
+        self.texto(self, "Rendimiento de los algoritmos", 28, negrita=True).pack(pady=(5, 4))
+        self.texto(self, "4 tamaños   ·   3 escenarios   ·   2 algoritmos", 12, SUAVE).pack(pady=(0, 15))
+        estado = self.texto(self, "Listo para ejecutar 24 mediciones.", 12, ORO)
+        estado.pack()
+        estilo = ttk.Style(self)
+        estilo.theme_use("clam")
+        estilo.configure("Lab.Horizontal.TProgressbar", troughcolor=PANEL, background=ORO)
+        progreso = ttk.Progressbar(self, maximum=24, length=500, style="Lab.Horizontal.TProgressbar")
         progreso.pack(pady=10)
-        salida = tk.Text(self, height=17, width=95, bg=PANEL, fg=TEXTO, font=("Consolas", 10))
-        salida.pack(padx=20, pady=10)
+        contenedor = tk.Frame(self, bg=BG)
+        contenedor.pack(fill="both", expand=True, padx=30, pady=8)
+        columnas = ("n", "escenario", "algoritmo", "comparaciones", "movimientos", "segundos")
+        estilo.configure("Lab.Treeview", background=PANEL, fieldbackground=PANEL,
+                         foreground=TEXTO, rowheight=28, borderwidth=0, font=("Segoe UI", 10))
+        estilo.configure("Lab.Treeview.Heading", background="#2c4140", foreground=ORO, font=("Segoe UI", 10, "bold"))
+        tabla = ttk.Treeview(contenedor, columns=columnas, show="headings", style="Lab.Treeview")
+        for clave, titulo, ancho in zip(columnas, ("Tamaño", "Escenario", "Algoritmo", "Comparaciones", "Intercambios", "Segundos"), (75, 115, 150, 130, 130, 100)):
+            tabla.heading(clave, text=titulo)
+            tabla.column(clave, width=ancho, anchor="center")
+        scroll = ttk.Scrollbar(contenedor, orient="vertical", command=tabla.yview)
+        tabla.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tabla.pack(fill="both", expand=True)
         cola = Queue()
         token = self.generacion
+        botones = tk.Frame(self, bg=BG)
+        botones.pack(pady=(4, 20))
+        def abrir_resultados():
+            import os
+            from laboratorio import SALIDA
+            if hasattr(os, "startfile") and SALIDA.exists():
+                os.startfile(str(SALIDA))
+            else:
+                messagebox.showinfo("Resultados", str(SALIDA))
         def trabajo():
             try:
                 from laboratorio import ejecutar
                 ejecutar(progreso=lambda fila: cola.put(("fila", fila)))
-                cola.put(("fin", "Archivos generados en resultados/."))
+                cola.put(("fin", "24 mediciones completas · CSV y 3 gráficas generados."))
             except Exception as error:
                 cola.put(("error", str(error)))
         def iniciar():
+            tabla.delete(*tabla.get_children())
+            progreso["value"] = 0
+            estado.config(text="Midiendo algoritmos...")
             iniciar_boton.config(state="disabled")
+            volver.config(state="disabled")
+            resultados.config(state="disabled")
             Thread(target=trabajo, daemon=True).start()
             consultar()
         def consultar():
@@ -283,18 +393,25 @@ class Aplicacion(tk.Tk):
                 while True:
                     tipo, valor = cola.get_nowait()
                     if tipo == "fila":
-                        progreso.step()
-                        salida.insert("end", str(valor)+"\n")
-                        salida.see("end")
+                        progreso["value"] = progreso["value"]+1
+                        fila = tabla.insert("", "end", values=(valor["n"], valor["escenario"],
+                            valor["algoritmo"].replace("_", " ").title(),
+                            f'{valor["comparaciones"]:,}', f'{valor["movimientos"]:,}', f'{valor["segundos"]:.6f}'))
+                        tabla.see(fila)
+                        estado.config(text=f'{int(progreso["value"])} de 24 mediciones')
                     else:
                         estado.config(text=valor)
                         iniciar_boton.config(state="normal")
+                        volver.config(state="normal")
+                        resultados.config(state="normal" if tipo == "fin" else "disabled")
                         return
             except Empty:
                 self.after(120, consultar)
-        iniciar_boton = self.boton(self, "Ejecutar experimentos", iniciar, True)
-        iniciar_boton.pack(pady=5)
-        self.boton(self, "Volver al menú", self.menu).pack(pady=5)
+        iniciar_boton = self.boton(botones, "Ejecutar experimentos", iniciar, True)
+        iniciar_boton.pack(side="left", padx=6)
+        resultados = self.boton(botones, "Abrir resultados", abrir_resultados)
+        resultados.config(state="disabled")
+        resultados.pack(side="left", padx=6)
 
 
 def iniciar():
