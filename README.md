@@ -64,3 +64,7 @@ como promedios de varias corridas. Genera CSV y tres PNG en resultados/.
 
 Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2001).
 *Introduction to Algorithms* (2nd ed.). MIT Press.
+
+## Experiencia visual v3
+
+Cartas vectoriales de esquinas suaves, mesa estilizada, indicadores por algoritmo, animación interpolada de intercambios y volumen ajustable. Se puede pulsar directamente el mazo o el descarte. Los sonidos son originales, sintetizados en Python; no incluyen música ni archivos de terceros. En sistemas sin winsound se mantiene el modo silencioso.
