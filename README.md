@@ -76,3 +76,7 @@ El juego incluye una baraja ilustrada de dominio público (SVGCards, Saul Spatz;
 ## Dos jugadores locales
 
 Desde el menú elige **Dos jugadores locales**. Jugador 1 mantiene su mano mediante Insertion Sort; Jugador 2 usa Selection Sort completo cada vez que roba. El modo obligatorio contra CPU sigue disponible. Al alternar se ocultan ambas manos y el siguiente jugador debe pulsar **Mostrar mi mano**. No se necesita red. En consola: `python main.py --consola --dos-jugadores`. Cada robo muestra comparaciones e intercambios de ese turno, incluso sin animación. Los totales finales son independientes.
+
+## Verificación de entrega
+
+Consulta [la matriz de cumplimiento](docs/verificacion.md). El reparto inicial verifica victoria; si ambas manos ganan simultáneamente se declara empate. La CPU ordena una copia de trabajo para decidir su descarte; el algoritmo de selección sigue siendo in situ y O(1) auxiliar, mientras la copia del motor cuesta O(n). La revelación final de la CPU no se contabiliza en las métricas. Los dos modos están disponibles en el menú y por consola.

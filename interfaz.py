@@ -169,7 +169,7 @@ class Aplicacion(tk.Tk):
     def nueva_partida(self, local=False):
         self.limpiar()
         self.juego = Juego(visualizar=True, local=local)
-        self.privacidad = local
+        self.privacidad = local and not self.juego.terminada
         barra = tk.Frame(self, bg=BG)
         barra.pack(fill="x", padx=24, pady=12)
         self.texto(barra, "ORDENA TU MANO", 19, ORO, negrita=True).pack(side="left")
@@ -239,6 +239,8 @@ class Aplicacion(tk.Tk):
         self.fotograma = None
         self.seleccion = None
         self.actualizar()
+        if self.juego.terminada:
+            self.after(0, self.resultado)
 
     def carta(self, x, y, ancho, alto, carta=None, borde="#d6d6cb"):
         dibujar_carta(self.lienzo, x, y, ancho, alto, carta, borde)

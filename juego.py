@@ -29,6 +29,13 @@ class Juego:
         self.turno, self.fase, self.ganador = 1, "robar", None
         self.activo = "humano"
         self.historial = ["Nueva partida. Roba una carta para comenzar."]
+        # Una mano ganadora al repartir también cuenta; no suma métricas de robo.
+        segunda = self.mano_cpu.copy()
+        selection_sort(segunda, crear_contador())
+        gana1 = detectar_combinaciones(self.mano_humano)["victoria"]
+        gana2 = detectar_combinaciones(segunda)["victoria"]
+        if gana1 or gana2:
+            self.finalizar("Empate" if gana1 and gana2 else self.nombre("humano" if gana1 else "cpu"))
 
     @property
     def terminada(self):
@@ -132,6 +139,9 @@ class Juego:
     def finalizar(self, ganador):
         """Registra el resultado definitivo."""
         self.ganador, self.fase = ganador, "fin"
+        # Revelación final ordenada; fuera de los contadores de la partida.
+        if not self.local:
+            selection_sort(self.mano_cpu, crear_contador())
         self.historial.append(f"Resultado: {ganador}.")
 
     def resumen(self):

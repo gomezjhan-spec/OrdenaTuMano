@@ -72,3 +72,7 @@ depende de las cartas y decisiones. El laboratorio compara entradas idénticas.
 
 Referencia: Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2001).
 *Introduction to Algorithms* (2nd ed.). MIT Press.
+
+## Modalidades y espacio del motor
+
+El modo local asigna Insertion Sort al Jugador 1 y Selection Sort completo al Jugador 2, que elige su descarte manualmente. Ambas manos visibles están ordenadas. El modo CPU conserva el orden de llegada de la mano interna y ordena una copia temporal antes de decidir; esa copia del motor cuesta O(n), distinta del espacio auxiliar O(1) de Selection Sort en sí. La revelación final y el reparto quedan fuera de los contadores. El análisis de los algoritmos y los experimentos no cambia con el modo de juego.

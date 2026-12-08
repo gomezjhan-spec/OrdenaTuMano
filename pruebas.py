@@ -199,8 +199,9 @@ class PruebasDosJugadores(unittest.TestCase):
         if not j.terminada:
             antes = j.mano_cpu.copy()
             j.jugar_cpu()
-            self.assertEqual([c for c in antes if c in j.mano_cpu],
-                             [c for c in j.mano_cpu if c in antes])
+            if not j.terminada:
+                self.assertEqual([c for c in antes if c in j.mano_cpu],
+                                 [c for c in j.mano_cpu if c in antes])
             self.assertEqual(j.ultimo_cpu["comparaciones"],28)
 
     def test_partidas_locales(self):
@@ -220,6 +221,36 @@ class PruebasDosJugadores(unittest.TestCase):
         j = Juego(local=True)
         with self.assertRaises(ValueError):
             j.jugar_cpu()
+
+
+class PruebasCierre(unittest.TestCase):
+    def test_victoria_y_resumen(self):
+        j = Juego(1)
+        j.mano_humano = sorted([("♥",v) for v in range(5,9)]+[("♣",13),("♦",13),("♠",13),("♠",2)])
+        j.fase = "descartar"
+        j.descartar_humano(j.mano_humano.index(("♠",2)))
+        self.assertEqual(j.ganador,"Humano")
+        self.assertEqual(j.resumen()["ganador"],"Humano")
+        self.assertTrue(j.terminada)
+
+    def test_agotamiento(self):
+        j = Juego(1,local=True)
+        j.mano_humano = sorted([("♠",v) for v in (1,3,5,7,9,11,13)]+[("♥",2)])
+        j.mazo = []
+        j.fase = "descartar"
+        j.descartar_humano(0)
+        self.assertEqual(j.ganador,"Empate")
+
+    def test_victoria_reparto(self):
+        from unittest.mock import patch
+        ganadora = [("♥",v) for v in range(5,9)]+[("♣",13),("♦",13),("♠",13)]
+        otra = [("♠",v) for v in (1,3,5,7,9,11,12)]
+        reparto = [c for par in zip(ganadora,otra) for c in par]
+        mazo = [c for c in crear_mazo(Random(5)) if c not in reparto]+reparto[::-1]
+        with patch("juego.crear_mazo",return_value=mazo):
+            j = Juego()
+        self.assertEqual(j.ganador,"Humano")
+        self.assertEqual(j.cont_humano["comparaciones"],0)
 
 
 if __name__ == "__main__":
