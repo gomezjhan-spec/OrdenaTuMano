@@ -174,5 +174,53 @@ class PruebasVisuales(unittest.TestCase):
             self.assertLessEqual(3*b+125,h+3)
 
 
+class PruebasDosJugadores(unittest.TestCase):
+    def test_alternancia_y_metricas(self):
+        j = Juego(semilla=1, local=True)
+        j.robar_humano("mazo")
+        self.assertEqual(j.activo, "humano")
+        self.assertGreaterEqual(j.ultimo_humano["comparaciones"],1)
+        j.descartar_humano(0)
+        self.assertEqual(j.activo,"cpu")
+        self.assertEqual(j.fase,"robar")
+        j.robar_humano("descarte")
+        self.assertEqual(j.ultimo_cpu["comparaciones"],28)
+        self.assertEqual(j.mano_activa,sorted(j.mano_activa))
+        j.descartar_humano(0)
+        if not j.terminada:
+            self.assertEqual(j.activo,"humano")
+            self.assertEqual(j.turno,2)
+        self.assertEqual(len(set(j.mazo+j.descarte+j.mano_humano+j.mano_cpu)),52)
+
+    def test_cpu_no_ordena_mano_persistente(self):
+        j = Juego(1)
+        j.robar_humano()
+        j.descartar_humano(0)
+        if not j.terminada:
+            antes = j.mano_cpu.copy()
+            j.jugar_cpu()
+            self.assertEqual([c for c in antes if c in j.mano_cpu],
+                             [c for c in j.mano_cpu if c in antes])
+            self.assertEqual(j.ultimo_cpu["comparaciones"],28)
+
+    def test_partidas_locales(self):
+        for semilla in range(12):
+            j = Juego(semilla, local=True)
+            for _ in range(37):
+                if j.terminada:
+                    break
+                j.robar_humano()
+                j.descartar_humano(elegir_descarte(j.mano_activa))
+                cartas = j.mazo+j.descarte+j.mano_humano+j.mano_cpu
+                self.assertEqual(len(cartas),52)
+                self.assertEqual(len(set(cartas)),52)
+            self.assertTrue(j.terminada)
+
+    def test_cpu_prohibida_en_local(self):
+        j = Juego(local=True)
+        with self.assertRaises(ValueError):
+            j.jugar_cpu()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -36,6 +36,7 @@ class Aplicacion(tk.Tk):
         self.generacion = 0
         self.ocupado = False
         self.juego = None
+        self.privacidad = False
         self.menu()
 
     def limpiar(self):
@@ -43,6 +44,7 @@ class Aplicacion(tk.Tk):
         self.generacion += 1
         self.ocupado = False
         self.transicion = self.hover = self.parcial = self.fotograma = None
+        self.privacidad = False
         detener()
         for widget in self.winfo_children():
             widget.destroy()
@@ -113,10 +115,11 @@ class Aplicacion(tk.Tk):
         subtitulo.config(wraplength=360, justify="left")
         subtitulo.pack(anchor="w", pady=(0, 23))
         for nombre, accion, destacado in [
-            ("01   Nueva partida", self.nueva_partida, True),
-            ("02   Laboratorio experimental", self.laboratorio, False),
-            ("03   Cómo jugar", self.instrucciones, False),
-            ("04   Salir", self.destroy, False)]:
+            ("01   Jugar contra la CPU", self.nueva_partida, True),
+            ("02   Dos jugadores locales", lambda: self.nueva_partida(True), False),
+            ("03   Laboratorio experimental", self.laboratorio, False),
+            ("04   Cómo jugar", self.instrucciones, False),
+            ("05   Salir", self.destroy, False)]:
             boton = self.boton(grupo, nombre, accion, destacado)
             boton.config(anchor="w")
             boton.pack(fill="x", pady=4)
@@ -159,18 +162,19 @@ class Aplicacion(tk.Tk):
         self.dialogo("Cómo jugar", "GUÍA DE LA PARTIDA", [
             ("01 / Objetivo", "Forma cuatro cartas consecutivas del mismo palo y un trío del mismo valor, sin compartir cartas. El as vale 1."),
             ("02 / Tu turno", "Roba del mazo o del descarte. Selecciona una carta de tu mano para volver a tener siete."),
-            ("03 / Algoritmos", "Tu mano usa inserción incremental; la CPU usa Selection Sort. Cada intercambio cuenta como un movimiento."),
+            ("03 / Algoritmos", "Jugador 1 usa inserción incremental; la CPU o Jugador 2 usa Selection Sort. En modo local, las manos se ocultan al pasar el turno. Cada intercambio cuenta como un movimiento."),
             ("04 / Resultado", "Gana quien complete ambas combinaciones al finalizar su turno. Si el mazo se agota sin ganador, hay empate.")
         ])
 
-    def nueva_partida(self):
+    def nueva_partida(self, local=False):
         self.limpiar()
-        self.juego = Juego(visualizar=True)
+        self.juego = Juego(visualizar=True, local=local)
+        self.privacidad = local
         barra = tk.Frame(self, bg=BG)
         barra.pack(fill="x", padx=24, pady=12)
         self.texto(barra, "ORDENA TU MANO", 19, ORO, negrita=True).pack(side="left")
         self.boton(barra, "Menú", self.menu).pack(side="right")
-        self.boton(barra, "Reiniciar", self.nueva_partida).pack(side="right", padx=6)
+        self.boton(barra, "Reiniciar", lambda: self.nueva_partida(self.juego.local)).pack(side="right", padx=6)
         for nombre, variable in [("Sonido", self.sonido), ("Animación", self.animar)]:
             tk.Checkbutton(barra, text=nombre, variable=variable, bg=BG, fg=TEXTO,
                            selectcolor=PANEL, activebackground=BG, activeforeground=TEXTO,
@@ -182,7 +186,7 @@ class Aplicacion(tk.Tk):
         lateral.pack_propagate(False)
         self.texto(lateral, "ANÁLISIS EN VIVO", 12, ORO, PANEL, True).pack(pady=(10, 5))
         self.metricas = []
-        for nombre, subtitulo in (("INSERTION SORT", "HUMANO · INSERCIÓN"), ("SELECTION SORT", "CPU · SELECCIÓN")):
+        for nombre, subtitulo in (("INSERTION SORT", self.juego.nombre("humano").upper()), ("SELECTION SORT", self.juego.nombre("cpu").upper())):
             panel = tk.Frame(lateral, bg="#203533", padx=10, pady=5)
             panel.pack(fill="x", padx=10, pady=3)
             self.texto(panel, subtitulo, 9, SUAVE, "#203533").pack(anchor="w")
@@ -225,6 +229,9 @@ class Aplicacion(tk.Tk):
         self.boton_mazo.pack(side="left", padx=12)
         self.boton_descarte = self.boton(controles, "Robar del descarte", lambda: self.robar("descarte"))
         self.boton_descarte.pack(side="left")
+        self.boton_revelar = self.boton(controles, "Mostrar mi mano", self.revelar, True)
+        if local:
+            self.boton_revelar.pack(side="right", padx=8)
         self.mensaje = self.texto(zona, "", 10, TEXTO, MESA)
         self.mensaje.grid(row=2, column=0, sticky="ew", pady=(2, 9))
         self.zonas = []
@@ -263,7 +270,7 @@ class Aplicacion(tk.Tk):
                         otro = b if i == a else a
                         x += (otro-i)*paso*(1-t)
                         yy += (-1 if i == a else 1)*8*sin(pi*t)
-                hover = lado == "humano" and i == self.hover and not self.ocupado
+                hover = lado == j.activo and i == self.hover and not self.ocupado and not self.privacidad
                 if hover:
                     yy -= 7
                 borde = ORO if i in resaltar or hover else "#c8d2bd"
@@ -280,15 +287,19 @@ class Aplicacion(tk.Tk):
                     self.carta(x, yy, ancho, alto, carta, borde)
             return zonas
 
-        cpu = self.fotograma and self.fotograma[0] == "cpu"
-        humano = self.fotograma and self.fotograma[0] == "humano"
+        activo = j.activo
+        contrario = "cpu" if activo == "humano" else "humano"
+        mano_opuesta = j.mano_cpu if contrario == "cpu" else j.mano_humano
+        anim_opuesta = self.fotograma and self.fotograma[0] == contrario
+        anim_activa = self.fotograma and self.fotograma[0] == activo
         y_cpu = 42
         y_mano = h-alto-24
         centro = (y_cpu+y_mano)/2
-        c.create_text(w/2, 25, text="COMPUTADORA  /  SELECTION SORT",
-                      fill=SUAVE, font=("Segoe UI", 10, "bold"))
-        fila(self.fotograma[1] if cpu else j.mano_cpu if j.terminada else [None]*len(j.mano_cpu),
-             y_cpu, self.fotograma[2] if cpu else (), "cpu")
+        algoritmo = "Selection Sort" if contrario == "cpu" else "Insertion Sort"
+        c.create_text(w/2,25,text=f"{j.nombre(contrario).upper()}  /  {algoritmo.upper()}",
+                      fill=SUAVE,font=("Segoe UI",10,"bold"))
+        cartas_opuestas = self.fotograma[1] if anim_opuesta else mano_opuesta if j.terminada else [None]*len(mano_opuesta)
+        fila(cartas_opuestas,y_cpu,self.fotograma[2] if anim_opuesta else (),contrario)
         x1, x2 = w/2-ancho-27, w/2+27
         if j.mazo:
             for dx, dy in ((-4, 4), (-2, 2)):
@@ -307,19 +318,23 @@ class Aplicacion(tk.Tk):
                       fill=SUAVE, font=("Segoe UI", 9, "bold"))
         self.zonas_robo = [(x1, centro, x1+ancho, centro+alto, "mazo"),
                            (x2, centro, x2+ancho, centro+alto, "descarte")]
-        mano = self.fotograma[1] if humano else j.mano_humano
+        mano = self.fotograma[1] if anim_activa else j.mano_activa
         estado = j.combinaciones_humano()
-        marcas = self.fotograma[2] if humano else estado["indices_escalera"]+estado["indices_trio"]
-        if self.seleccion is not None and not humano:
+        marcas = self.fotograma[2] if anim_activa else estado["indices_escalera"]+estado["indices_trio"]
+        if self.seleccion is not None and not anim_activa:
             marcas = marcas+(self.seleccion,)
-        c.create_text(w/2, y_mano-16, text="TU MANO  /  INSERTION SORT",
-                      fill=TEXTO, font=("Segoe UI", 10, "bold"))
-        self.zonas = fila(mano, y_mano, marcas, "humano")
+        if self.privacidad:
+            mano, marcas = [None]*len(mano), ()
+        algoritmo = "INSERTION SORT" if activo == "humano" else "SELECTION SORT"
+        c.create_text(w/2,y_mano-16,text=f"{j.nombre(activo).upper()}  /  {algoritmo}",
+                      fill=TEXTO,font=("Segoe UI",10,"bold"))
+        self.zonas = fila(mano,y_mano,marcas,activo)
 
     def actualizar(self, parcial=None):
         j = self.juego
         a, b = j.cont_humano, j.cont_cpu
-        habilitado = not self.ocupado and j.fase == "robar"
+        habilitado = not self.ocupado and not self.privacidad and j.fase == "robar"
+        self.boton_revelar.config(state="normal" if self.privacidad else "disabled")
         self.boton_mazo.config(state="normal" if habilitado and j.mazo else "disabled")
         self.boton_descarte.config(state="normal" if habilitado and j.descarte else "disabled")
         for lado, total, ultimo, widgets in (
@@ -329,20 +344,28 @@ class Aplicacion(tk.Tk):
             if self.parcial and self.parcial[0] == lado:
                 valores = {k: total[k]-ultimo[k]+self.parcial[1][k] for k in total}
             widgets[0].config(text=f"{valores['comparaciones']:,}")
-            widgets[1].config(text=f"comparaciones · {valores['movimientos']:,} intercambios")
+            widgets[1].config(text=f"Total: {valores['movimientos']:,} intercambios\nÚltimo robo: {ultimo['comparaciones']} comp. / {ultimo['movimientos']} mov.")
         estado = j.combinaciones_humano()
         self.combos.config(text="COMBINACIONES\n" + ("✓" if estado["escalera"] else "○") +
                            " Escalera   " + ("✓" if estado["trio"] else "○") + " Trío")
+        if self.privacidad:
+            self.combos.config(text="MANO OCULTA")
         self.registro.config(text=j.historial[-1])
         mensajes = {"robar": "Roba una carta para comenzar tu turno.",
                     "descartar": "Selecciona una carta de tu mano para descartarla.",
                     "cpu": "La computadora está jugando.",
                     "fin": f"Resultado: {j.ganador}"}
-        self.mensaje.config(text=parcial or f"Ronda {j.turno} · {mensajes[j.fase]}")
+        texto = f"Entrega el equipo a {j.nombre(j.activo)} y pulsa Mostrar mi mano." if self.privacidad else parcial or f"Ronda {j.turno} · {j.nombre(j.activo)} · {mensajes[j.fase]}"
+        self.mensaje.config(text=texto)
         self.dibujar()
 
+    def revelar(self):
+        """Confirma el cambio de participante sin mostrar la mano anterior."""
+        self.privacidad = False
+        self.actualizar()
+
     def robar(self, origen):
-        if self.ocupado or self.juego.fase != "robar":
+        if self.privacidad or self.ocupado or self.juego.fase != "robar":
             return
         try:
             self.juego.robar_humano(origen)
@@ -350,7 +373,8 @@ class Aplicacion(tk.Tk):
             messagebox.showwarning("Robo", str(error))
             return
         self.audio("robo")
-        self.reproducir_traza("humano", self.juego.traza_humano, self.actualizar)
+        lado = self.juego.activo
+        self.reproducir_traza(lado, getattr(self.juego,"traza_"+lado), self.actualizar)
 
     def reproducir_traza(self, lado, traza, fin):
         """Interpola los intercambios reales sin alterar los contadores."""
@@ -403,10 +427,10 @@ class Aplicacion(tk.Tk):
 
     def mover_cursor(self, evento):
         indice = None
-        if not self.ocupado and self.juego.fase == "descartar":
+        if not self.ocupado and not self.privacidad and self.juego.fase == "descartar":
             indice = next((i for i, (x, y, x2, y2) in enumerate(self.zonas)
                            if x <= evento.x <= x2 and y <= evento.y <= y2), None)
-        robo = not self.ocupado and self.juego.fase == "robar" and any(
+        robo = not self.ocupado and not self.privacidad and self.juego.fase == "robar" and any(
             x <= evento.x <= x2 and y <= evento.y <= y2
             for x, y, x2, y2, _ in self.zonas_robo)
         self.lienzo.config(cursor="hand2" if indice is not None or robo else "")
@@ -420,7 +444,7 @@ class Aplicacion(tk.Tk):
             self.dibujar()
 
     def clic(self, evento):
-        if self.ocupado:
+        if self.ocupado or self.privacidad:
             return
         if self.juego.fase == "robar":
             for x, y, x2, y2, origen in self.zonas_robo:
@@ -434,19 +458,21 @@ class Aplicacion(tk.Tk):
                 self.juego.descartar_humano(i)
                 self.seleccion = self.hover = None
                 self.audio("descarte")
+                if self.juego.local and not self.juego.terminada:
+                    self.privacidad = True
                 self.actualizar()
                 if self.juego.terminada:
                     self.resultado()
-                else:
+                elif not self.juego.local:
                     self.ocupado = True
                     token = self.generacion
                     self.after(450, lambda: self.cpu() if token == self.generacion else None)
                 return
 
     def pista(self):
-        if not self.ocupado and self.juego.fase == "descartar":
-            self.seleccion = elegir_descarte(self.juego.mano_humano)
-            self.actualizar("Sugerencia: " + nombre_carta(self.juego.mano_humano[self.seleccion]))
+        if not self.ocupado and not self.privacidad and self.juego.fase == "descartar":
+            self.seleccion = elegir_descarte(self.juego.mano_activa)
+            self.actualizar("Sugerencia: " + nombre_carta(self.juego.mano_activa[self.seleccion]))
 
     def cpu(self):
         self.juego.jugar_cpu()
@@ -460,18 +486,18 @@ class Aplicacion(tk.Tk):
 
     def resultado(self):
         j = self.juego
-        self.audio("victoria" if j.ganador == "Humano" else "final")
+        self.audio("victoria" if j.ganador != "Empate" and j.ganador != "Computadora" else "final")
         r = j.resumen()
-        titulo = {"Humano": "¡Victoria!", "Computadora": "Victoria de la CPU", "Empate": "Partida empatada"}[j.ganador]
+        titulo = "Partida empatada" if j.ganador == "Empate" else f"¡Victoria: {j.ganador}!"
         def detalle(lado):
             d = r[lado]
             return f"{d['comparaciones']:,} comparaciones · {d['movimientos']:,} intercambios"
         self.dialogo(titulo, "RESULTADOS DE LA PARTIDA", [
             ("Rondas jugadas", str(j.turno)),
-            ("Tu estrategia / Insertion Sort", detalle("humano")),
-            ("Computadora / Selection Sort", detalle("computadora")),
+            (j.nombre("humano") + " / Insertion Sort", detalle("humano")),
+            (j.nombre("cpu") + " / Selection Sort", detalle("computadora")),
             ("Conclusión", "Insertar una carta aprovecha la mano previamente ordenada. Selection Sort revisa toda la mano.")
-        ], (("Jugar otra vez", self.nueva_partida), ("Menú", self.menu)))
+        ], (("Jugar otra vez", lambda: self.nueva_partida(j.local)), ("Menú", self.menu)))
 
     def laboratorio(self):
         self.limpiar()

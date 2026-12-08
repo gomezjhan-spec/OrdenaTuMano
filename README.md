@@ -25,7 +25,7 @@ Gana quien termine su turno con escalera de cuatro cartas del mismo palo y trío
 de igual valor, con siete cartas distintas. El as vale 1; no hay vuelta de K a A.
 Si el mazo se agota sin ganador, hay empate.
 
-La CPU puede robar del descarte en rondas pares si estima que es útil, y prioriza
+La CPU conserva su mano en orden de llegada y ordena una copia temporal completa antes de cada descarte. Puede robar del descarte en rondas pares si estima que es útil, y prioriza
 descartes ganadores. Las animaciones de la CPU revelan temporalmente sus cartas
 para fines pedagógicos; pueden desactivarse. Los contadores excluyen el reparto,
 cuentan una comparación entre claves como una operación y cada intercambio como un
@@ -72,3 +72,7 @@ Cartas vectoriales de esquinas suaves, mesa estilizada, indicadores por algoritm
 ## Baraja clásica
 
 El juego incluye una baraja ilustrada de dominio público (SVGCards, Saul Spatz; figuras de Byron Knoll). La lámina local se recorta y se escala mediante Pillow, con índices tradicionales y figuras ilustradas. Consulta assets/cartas/CREDITOS.md. Tras actualizar, ejecuta `python -m pip install -r requirements.txt`.
+
+## Dos jugadores locales
+
+Desde el menú elige **Dos jugadores locales**. Jugador 1 mantiene su mano mediante Insertion Sort; Jugador 2 usa Selection Sort completo cada vez que roba. El modo obligatorio contra CPU sigue disponible. Al alternar se ocultan ambas manos y el siguiente jugador debe pulsar **Mostrar mi mano**. No se necesita red. En consola: `python main.py --consola --dos-jugadores`. Cada robo muestra comparaciones e intercambios de ese turno, incluso sin animación. Los totales finales son independientes.
